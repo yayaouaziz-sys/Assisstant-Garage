@@ -293,6 +293,7 @@
             width: 100%;
             height: 110px;
             object-fit: cover;
+            transition: height 0.2s ease;
         }
 
         .chat-messages {
@@ -301,6 +302,7 @@
             overflow-y: auto;
             background: #f5f5f5;
             -webkit-overflow-scrolling: touch;
+            overscroll-behavior: contain;
         }
 
         .message {
@@ -411,55 +413,99 @@
         /* ============================================
            RESPONSIVE
            ============================================ */
+
+        /* ── Mobile portrait ── */
+        @media screen and (max-width: 480px) {
+            body { padding: 0; align-items: stretch; }
+
+            .landing-page {
+                max-height: 100%;
+                max-height: -webkit-fill-available;
+                border-radius: 0;
+            }
+
+            .chat-container.active {
+                height: 100%;
+                height: -webkit-fill-available;
+                max-height: none;
+                border-radius: 0;
+            }
+
+            .chat-header img { height: 70px; }
+            .chat-messages { padding: 10px 12px; }
+            .chat-input-container {
+                padding: 8px 10px;
+                padding-bottom: calc(8px + env(safe-area-inset-bottom));
+            }
+        }
+
         @media screen and (max-width: 380px) {
-            body { padding: 5px; }
+            body { padding: 0; }
             .landing-hero h1 { font-size: 20px; }
             .landing-hero img { height: 120px; }
             .tuto-section { padding: 15px; }
             .step-text { font-size: 12px; }
             .btn-go-chat { padding: 14px 30px; font-size: 14px; }
-            .chat-header img { height: 45px; }
             .message-content { font-size: 13px; padding: 8px 12px; }
         }
 
-        @media screen and (max-width: 480px) {
-            body { padding: 0; }
-
-            .landing-page {
-                max-height: 100vh;
-                border-radius: 0;
-            }
-
-            .chat-container.active {
-                height: 100vh;
-                height: calc(var(--vh, 1vh) * 100);
-                max-height: none;
-                border-radius: 0;
-            }
-
-            .chat-header { padding: 0; }
-            .chat-messages { padding: 12px; }
-            .chat-input-container {
-                padding: 10px;
-                padding-bottom: calc(10px + env(safe-area-inset-bottom));
-            }
-        }
-
+        /* ── Tablette portrait ── */
         @media screen and (min-width: 481px) and (max-width: 768px) {
-            .landing-page { max-width: 450px; }
-            .chat-container.active { max-width: 450px; height: 85vh; }
+            body { padding: 0; align-items: stretch; }
+            .landing-page { max-width: 100%; border-radius: 0; max-height: 100%; }
+            .chat-container.active {
+                max-width: 100%;
+                height: 100%;
+                height: -webkit-fill-available;
+                border-radius: 0;
+            }
         }
 
+        /* ── Desktop ── */
         @media screen and (min-width: 769px) {
-            .chat-container.active { max-width: 500px; height: 650px; }
+            .chat-container.active { max-width: 500px; height: 680px; max-height: 90vh; }
             .landing-hero img { height: 180px; }
             .message-content { font-size: 15px; }
         }
 
+        /* ── Landscape mobile (hauteur < 500px) ── */
         @media screen and (max-height: 500px) and (orientation: landscape) {
-            .landing-hero img { height: 80px; }
-            .tuto-section { padding: 12px; }
-            .chat-container.active { height: 95vh; max-height: none; }
+            body { padding: 0; align-items: stretch; }
+
+            .landing-page {
+                max-height: 100%;
+                border-radius: 0;
+                flex-direction: row;
+            }
+            .landing-header { width: 35%; flex-shrink: 0; }
+            .landing-header img { width: 100%; height: 100%; }
+            .landing-body { padding: 12px; overflow-y: auto; }
+            .landing-hero img { height: 60px; }
+            .tuto-section { padding: 10px; margin-bottom: 10px; }
+
+            .chat-container.active {
+                height: 100%;
+                height: -webkit-fill-available;
+                max-height: none;
+                border-radius: 0;
+            }
+            /* Header très compact en landscape */
+            .chat-header img { height: 38px; }
+            .chat-messages { padding: 8px 12px; }
+            .chat-input-container { padding: 6px 10px; }
+            .message-content { font-size: 13px; padding: 7px 11px; }
+        }
+
+        /* ── Landscape tablette (hauteur 500-768px) ── */
+        @media screen and (min-width: 769px) and (max-height: 768px) and (orientation: landscape) {
+            .chat-container.active {
+                height: 100%;
+                height: -webkit-fill-available;
+                max-height: none;
+                border-radius: 0;
+                max-width: 100%;
+            }
+            .chat-header img { height: 55px; }
         }
 
         /* Animation d'entree */
@@ -575,14 +621,85 @@
     </div>
 
     <script>
-        // Fix hauteur viewport mobile
+        // ── Fix hauteur viewport + clavier virtuel ──────────────────
+        const chatContainer = document.getElementById('chatContainer');
+        const chatMessages  = document.getElementById('chatMessages');
+        const messageInput  = document.getElementById('messageInput');
+
         function setVH() {
-            let vh = window.innerHeight * 0.01;
+            const vh = window.innerHeight * 0.01;
             document.documentElement.style.setProperty('--vh', `${vh}px`);
         }
         setVH();
-        window.addEventListener('resize', setVH);
-        window.addEventListener('orientationchange', () => setTimeout(setVH, 100));
+        window.addEventListener('orientationchange', () => setTimeout(() => { setVH(); scrollToBottom(); }, 300));
+
+        // visualViewport API : détecte le clavier virtuel sur iOS/Android
+        if (window.visualViewport) {
+            window.visualViewport.addEventListener('resize',  onViewportChange);
+            window.visualViewport.addEventListener('scroll',  onViewportChange);
+        } else {
+            window.addEventListener('resize', () => { setVH(); scrollToBottom(); });
+        }
+
+        function onViewportChange() {
+            const vv     = window.visualViewport;
+            const keyboardH = window.innerHeight - vv.height - vv.offsetTop;
+
+            // Sur mobile plein écran : réduire le chat pour que l'input reste visible
+            if (window.innerWidth <= 768) {
+                chatContainer.style.height = vv.height + 'px';
+                chatContainer.style.top    = vv.offsetTop + 'px';
+                // Header compact si peu de place
+                const headerImg = chatContainer.querySelector('.chat-header img');
+                if (headerImg) {
+                    const isLandscape = window.innerWidth > window.innerHeight;
+                    if (vv.height < 350 || isLandscape) {
+                        headerImg.style.height = '38px';
+                    } else if (vv.height < 500) {
+                        headerImg.style.height = '55px';
+                    } else {
+                        headerImg.style.height = '';
+                    }
+                }
+            }
+            scrollToBottom();
+        }
+
+        // Sur mobile, positionner le chat en fixed pour qu'il colle au viewport visuel
+        function applyMobileLayout() {
+            if (window.innerWidth <= 768) {
+                chatContainer.style.position = 'fixed';
+                chatContainer.style.left     = '0';
+                chatContainer.style.right    = '0';
+                chatContainer.style.bottom   = '0';
+                chatContainer.style.width    = '100%';
+                chatContainer.style.maxWidth = 'none';
+                chatContainer.style.borderRadius = '0';
+                if (window.visualViewport) {
+                    chatContainer.style.height = window.visualViewport.height + 'px';
+                    chatContainer.style.top    = window.visualViewport.offsetTop + 'px';
+                } else {
+                    chatContainer.style.height = window.innerHeight + 'px';
+                    chatContainer.style.top    = '0';
+                }
+            } else {
+                // Desktop : reset styles
+                chatContainer.style.position = '';
+                chatContainer.style.height   = '';
+                chatContainer.style.top      = '';
+            }
+        }
+
+        function scrollToBottom() {
+            setTimeout(() => {
+                chatMessages.scrollTop = chatMessages.scrollHeight;
+            }, 50);
+        }
+
+        // Focus input → scroll vers le bas pour garder les messages visibles
+        messageInput.addEventListener('focus', () => {
+            setTimeout(scrollToBottom, 300);
+        });
 
         // === TUTO TABS ===
         function switchTuto(tab) {
@@ -601,7 +718,8 @@
         // === NAVIGATION LANDING -> CHAT ===
         function goToChat() {
             document.getElementById('landingPage').classList.add('hidden');
-            document.getElementById('chatContainer').classList.add('active');
+            chatContainer.classList.add('active');
+            applyMobileLayout();
             startChat();
         }
 
@@ -623,19 +741,17 @@
         }
 
         function addMessage(text, isUser = false) {
-            const container = document.getElementById('chatMessages');
             const msgDiv = document.createElement('div');
             msgDiv.className = `message ${isUser ? 'user' : 'bot'}`;
             const contentDiv = document.createElement('div');
             contentDiv.className = 'message-content';
             contentDiv.textContent = text;
             msgDiv.appendChild(contentDiv);
-            container.appendChild(msgDiv);
-            container.scrollTop = container.scrollHeight;
+            chatMessages.appendChild(msgDiv);
+            scrollToBottom();
         }
 
         function showLoading() {
-            const container = document.getElementById('chatMessages');
             const div = document.createElement('div');
             div.className = 'message bot';
             div.id = 'loadingIndicator';
@@ -643,8 +759,8 @@
             content.className = 'message-content';
             content.innerHTML = '<span class="loading"></span><span class="loading"></span><span class="loading"></span>';
             div.appendChild(content);
-            container.appendChild(div);
-            container.scrollTop = container.scrollHeight;
+            chatMessages.appendChild(div);
+            scrollToBottom();
         }
 
         function hideLoading() {
@@ -653,12 +769,11 @@
         }
 
         function showError(msg) {
-            const container = document.getElementById('chatMessages');
             const div = document.createElement('div');
             div.className = 'error-message';
             div.textContent = msg;
-            container.appendChild(div);
-            container.scrollTop = container.scrollHeight;
+            chatMessages.appendChild(div);
+            scrollToBottom();
         }
 
         async function sendToBot(message) {
@@ -718,10 +833,16 @@
             if (event.key === 'Enter') sendMessage();
         }
 
-        // Si lance en mode PWA (standalone), aller direct au chat
+        // Si lancé en mode PWA (standalone), aller direct au chat
         if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone) {
             goToChat();
         }
+
+        // Recalcul layout au resize fenêtre (tablette rotation)
+        window.addEventListener('resize', () => {
+            setVH();
+            if (chatContainer.classList.contains('active')) applyMobileLayout();
+        });
     </script>
 </body>
 </html>
